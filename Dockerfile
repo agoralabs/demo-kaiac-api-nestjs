@@ -1,23 +1,34 @@
-# Use the official Node.js image as the base image
-FROM 331816396577.dkr.ecr.us-west-2.amazonaws.com/node:24-alpine
+# ── Build stage ───────────────────────────────────────────────────────────────
+FROM 331816396577.dkr.ecr.us-west-2.amazonaws.com/node:24-alpine AS builder
 
-# Set the working directory inside the container
 WORKDIR /usr/src/app
 
-# Copy package.json and package-lock.json to the working directory
 COPY package*.json ./
+RUN npm ci
 
-# Install the application dependencies
-RUN npm install
-
-# Copy the rest of the application files
 COPY . .
-
-# Build the NestJS application
 RUN npm run build
 
-# Expose the application port
+# Purge des devDependencies pour l'image finale
+RUN npm prune --production
+
+# ── Runtime stage ─────────────────────────────────────────────────────────────
+FROM 331816396577.dkr.ecr.us-west-2.amazonaws.com/node:24-alpine
+
+# Installer AWS CLI (requis par l'entrypoint pour aws s3 cp)
+RUN apk add --no-cache aws-cli
+
+WORKDIR /usr/src/app
+
+# Copier uniquement les artefacts du build stage
+COPY --from=builder /usr/src/app/dist        ./dist
+COPY --from=builder /usr/src/app/node_modules ./node_modules
+COPY --from=builder /usr/src/app/package.json ./package.json
+
+# Copier et rendre exécutable l'entrypoint
+COPY docker/entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
 EXPOSE 3000
 
-# Command to run the application
-CMD ["node", "dist/main"]
+ENTRYPOINT ["/entrypoint.sh"]
