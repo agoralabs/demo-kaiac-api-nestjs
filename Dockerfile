@@ -1,5 +1,5 @@
 # Use the official Node.js image as the base image
-FROM node:20
+FROM 331816396577.dkr.ecr.us-west-2.amazonaws.com/node:24-alpine
 
 # Set the working directory inside the container
 WORKDIR /usr/src/app
